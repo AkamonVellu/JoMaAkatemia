@@ -61,6 +61,14 @@ textarea{min-height:90px;resize:vertical}
 .tyhja{padding:22px;color:var(--harmaa)}
 .ryhmaots{font-family:var(--kapea);font-weight:700;font-size:22px;letter-spacing:1px;text-transform:uppercase;margin:26px 0 12px;display:flex;align-items:center;gap:10px}
 .ryhmaots::before{content:"";width:16px;height:16px;background:var(--puna)}
+.materiaalit{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 28px}
+.materiaali{display:flex;flex-direction:column;gap:4px;background:var(--musta);color:#fff;text-decoration:none;padding:18px 20px;border-left:6px solid var(--puna)}
+.materiaali:hover{background:#26272b}
+.materiaali .tyyppi{font-family:var(--kapea);font-weight:700;font-size:13px;letter-spacing:1.5px;color:var(--kulta)}
+.materiaali strong{font-family:var(--kapea);font-weight:700;font-size:21px}
+.materiaali small{color:#c9cbd0;font-size:14.5px}
+.materiaali strong::after{content:" ↓";color:var(--kulta)}
+@media (max-width:820px){.materiaalit{grid-template-columns:1fr}}
 .paketit{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
 .paketti{background:#fff;border:1px solid var(--viiva);padding:20px;display:flex;flex-direction:column;gap:6px}
 .paketti .hinta{font-family:var(--otsikko);font-size:26px;color:var(--punateksti);line-height:1.2}
@@ -124,7 +132,11 @@ footer a{color:#fff}
 <section id="paketit" class="valkoinen"><div class="leveys">
 <p class="yla">Mitä voi tarjota</p><h2>Kumppanipaketit ja ideat</h2>
 <p class="johdanto">Hinnat ovat ohjeellisia. Peliasujen painatus sisältyy hintaan, joukkue- ja treeniasujen painatus laskutetaan erikseen. Jos yritys haluaa jotain muuta, kirjaa toive lomakkeelle.</p>
-<p style="margin:0 0 24px"><a class="nappi" href="kumppaniesite-2027.pdf" target="_blank" rel="noopener" style="text-decoration:none">Lataa kumppaniesite yritykselle (PDF)</a></p>
+<div class="materiaalit">
+<a class="materiaali" href="kumppaniesite-2027.pdf" target="_blank" rel="noopener"><span class="tyyppi">PDF</span><strong>Kumppaniesite</strong><small>Paketit ja hinnat yritykselle esiteltäväksi</small></a>
+<a class="materiaali" href="peliasun-mainospaikat-2027.pdf" target="_blank" rel="noopener"><span class="tyyppi">PDF</span><strong>Peliasun mainospaikat</strong><small>Logopaikat peliasussa kuvineen</small></a>
+<a class="materiaali" href="yhteistyosopimus-2027.pdf" target="_blank" rel="noopener"><span class="tyyppi">PDF</span><strong>Yhteistyösopimus</strong><small>Sopimuspohja, joka täytetään yrityksen kanssa</small></a>
+</div>
 <div id="paketit1"><div class="tyhja">Ladataan paketteja…</div></div>
 </div></section>
 
@@ -182,7 +194,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 let LISTA = [];
 const TILALUOKKA = {'Seuran kumppani':'t-seura','Sovittu':'t-sovittu','Neuvottelussa':'t-neuvottelussa','Kysytty, ei tänä vuonna':'t-ei'};
 const DEMODATA = {ok:true,lista:[{yritys:'Esimerkki Oy',tila:'Seuran kumppani',huom:'Seuran yhteistyökumppani'},{yritys:'Sähkö-Saarelainen',tila:'Sovittu'},{yritys:'Testiyritys Ky',tila:'Neuvottelussa'}],
-  paketit:[{nimi:'Peliasun logo',ryhma:'Painatukset',hinta:'Sovitaan',sisalto:'Logo kauden 2027 peliasuun. Painatus sisältyy hintaan.'},{nimi:'Joukkueasun logo',ryhma:'Painatukset',hinta:'Sovitaan',sisalto:'Painatus laskutetaan erikseen.'},{nimi:'Treenipaidan logo',ryhma:'Painatukset',hinta:'Sovitaan',sisalto:'Painatus laskutetaan erikseen.'},{nimi:'Logo ottelujulkaisuihin',ryhma:'Muut',hinta:'300-500 €',sisalto:'Logo otteluihin liittyvissä somejulkaisuissa koko kesän: noin 60 ottelua ja 150 julkaisua.'},{nimi:'Kummipelaaja',ryhma:'Muut',hinta:'250 €',sisalto:'Yritys tukee joukkuetta kummipelaajan nimissä. Tuki maksetaan joukkueelle.'},{nimi:'Ottelupallo',ryhma:'Muut',hinta:'125-150 €',sisalto:'Kuulutus kotiottelussa.'},{nimi:'Palkinnot otteluihin',ryhma:'Muut',hinta:'Tuotepalkinto',sisalto:'Otteluiden parhaiden palkinnot.'},{nimi:'Ilta JoMa Centerissä',ryhma:'Muut',hinta:'1 000 €',sisalto:'TyHy, pikkujoulut tai saunailta: pesäpallo, sauna ja poreallas.'},{nimi:'Talkoot yritykselle',ryhma:'Muut',hinta:'Sovitaan',sisalto:'Inventointi, lumityöt tai paketointi.'},{nimi:'Vapaavalintainen tuki',ryhma:'Muut',hinta:'Alkaen 100 €',sisalto:'Tuki haluamalla summalla.'}]};
+  paketit:[{nimi:'Peliasun logo',ryhma:'Painatukset',hinta:'Sovitaan',sisalto:'Logo kauden 2027 peliasuun. Painatus sisältyy hintaan.'},{nimi:'Joukkueasun logo',ryhma:'Painatukset',hinta:'Sovitaan',sisalto:'Painatus laskutetaan erikseen.'},{nimi:'Treenipaidan logo',ryhma:'Painatukset',hinta:'Sovitaan',sisalto:'Painatus laskutetaan erikseen.'},{nimi:'Kummipelaaja',ryhma:'Muut',hinta:'250 €',sisalto:'Yritys tukee joukkuetta kummipelaajan nimissä. Tuki maksetaan joukkueelle.'},{nimi:'Ottelupallo',ryhma:'Muut',hinta:'125-150 €',sisalto:'Kuulutus kotiottelussa.'},{nimi:'Palkinnot otteluihin',ryhma:'Muut',hinta:'Tuotepalkinto',sisalto:'Otteluiden parhaiden palkinnot.'},{nimi:'Ilta JoMa Centerissä',ryhma:'Muut',hinta:'1 000 €',sisalto:'TyHy, pikkujoulut tai saunailta: pesäpallo, sauna ja poreallas.'},{nimi:'Talkoot yritykselle',ryhma:'Muut',hinta:'Sovitaan',sisalto:'Inventointi, lumityöt tai paketointi.'},{nimi:'Vapaavalintainen tuki',ryhma:'Muut',hinta:'Alkaen 100 €',sisalto:'Tuki haluamalla summalla.'}]};
 function piirraLista() {
   const q = $('#haku').value.trim().toLowerCase();
   const l = LISTA.filter(x => !q || x.yritys.toLowerCase().includes(q));
