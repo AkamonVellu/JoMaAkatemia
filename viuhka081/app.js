@@ -337,6 +337,7 @@ function action(node,fn,ev='onclick'){
  try{await fn(e)}catch(ex){error(ex.message||'Yhteysvirhe.')}finally{btn.disabled=false}
  }}
 function reset(){
+ $('flagDialog').close();$('flagForm').reset();feedbackTarget=null
  ++epoch;clearInterval(timer);clearTimeout(reviewTimer);user=access=teamId=runId=null
  $('passwordBox').hidden=true;$('changePassword').reset();$('login').reset();$('add').reset();$('login').hidden=false
  for(let id of ['account','stage','admin','data'])$(id).hidden=true
@@ -347,11 +348,12 @@ function reset(){
  for(let layer of [frame,scene])layer.getContext('2d').clearRect(0,0,layer.width,layer.height)
 }
 function page(id){
+ flagState(id==='edit');feedbackTarget=null
  ++epoch;clearInterval(timer);clearTimeout(reviewTimer);review++;mode=id!=='edit';runId=null;ready=cover=false
  document.body.classList.remove('running')
  for(let el of $('nav').children)el.classList.toggle('on',el.id===id)
  $('passwordBox').hidden=id!=='history';$('changePassword').reset();$('passResult').textContent='';$('stage').hidden=!['train','edit'].includes(id)
- $('admin').hidden=id!=='manage';$('data').hidden=!['history','report'].includes(id)
+ $('admin').hidden=id!=='manage';$('data').hidden=!['history','report','feedback'].includes(id)
  $('test').hidden=id!=='train';$('panel').hidden=$('picks').hidden=id!=='edit'
  $('setup').hidden=false;$('q').textContent=''
  for(let el of ['answers','time','stop','situation'])$(el).hidden=true
@@ -373,7 +375,7 @@ async function loadTeam(){
  delete me.media
  user=me
  $('identity').textContent=me.name+' · '+(me.staff?'Valmennus':'Pelaaja')
- for(let k of ['manage','report','edit'])$(k).hidden=!me.staff
+ for(let k of ['manage','report','edit','feedback'])$(k).hidden=!me.staff
  $('status').textContent='Merkkiväri · '+me.mv+(me.special?' · 3/4-pelaaja':'')+(!me.configured?' · Sopimattomat sisäotteet ohitetaan.':'')
  $('mv').value=me.mv;$('policy').selectedIndex=me.policy||0
  $('add').reset();$('saved').textContent='';$('members').replaceChildren();$('data').replaceChildren()
@@ -627,7 +629,106 @@ async function dashboard(teamView){
  period.onchange=refresh
  await refresh()
 }
+let feedbackTarget=null
+function flagState(visible){
+ $('flag').hidden=!visible||!user?.staff
+ $('flagInfo').hidden=true
+ $('flag').disabled=false
+}
+function editView(){
+ return {coach,variant,s,orient,a:a.slice(),z:z.slice(),held,third:$('third').checked,special:$('special').checked}
+}
+$('flag').onclick=()=>{
+ if(!user?.staff||(!runId&&mode))return
+ feedbackTarget=runId?{run:runId,index:idx}:{view:editView()}
+ $('flagForm').reset()
+ $('flagError').textContent=''
+ $('flagContext').textContent=['Jere','Aleksi'][coach]+(runId?' · Tilanne '+(idx+1)+' / 35'+($('level').selectedIndex?' · Viiden sekunnin katseluaika jatkuu normaalisti.':''):' · Viuhka · Asento '+(variant+1))
+ $('flagDialog').showModal()
+}
+$('cancelFlag').onclick=()=>$('flagDialog').close()
+$('flagDialog').oncancel=e=>{if($('submitFlag').disabled)e.preventDefault()}
+$('flagForm').onsubmit=async e=>{
+ e.preventDefault()
+ const issue=$('issue').value,note=$('comment').value.trim(),stamp=epoch
+ if(!feedbackTarget||!issue||$('submitFlag').disabled)return
+ if(issue==='Muu'&&!note){$('flagError').textContent='Kuvaile ongelmaa lyhyesti.';return}
+ $('submitFlag').disabled=$('cancelFlag').disabled=true
+ try{
+   const result=await api('feedbackSave',{...feedbackTarget,issue,note})
+   if(stamp!==epoch)return
+   $('flagDialog').close()
+   $('flagInfo').textContent='Palaute tallennettu · '+result.id.slice(0,8)
+   $('flagInfo').hidden=false
+   if(runId)$('flag').disabled=true
+ }catch(ex){$('flagError').textContent='Tallennus epäonnistui. '+ex.message}
+ finally{$('submitFlag').disabled=$('cancelFlag').disabled=false}
+}
+action($('feedback'),async()=>{
+ page('feedback')
+ const stamp=epoch
+ box.replaceChildren()
+ const head=el('div','');head.className='dashTitle'
+ const state=el('select','');state.setAttribute('aria-label','Palautteen tila')
+ state.add(new Option('Avoimet','0'));state.add(new Option('Käsitellyt','1'))
+ head.append(el('h2','Kuvapalautteet'),state)
+ const list=el('div',''),more=el('button','Näytä lisää')
+ box.append(head,list,more)
+ let entries=[]
+ async function get(reset){
+   if(stamp!==epoch)return
+   state.disabled=more.disabled=true
+   if(reset){entries=[];list.replaceChildren()}
+   more.hidden=true
+   try{
+     const batch=await api('feedbackList',{offset:entries.length,resolved:state.value==='1'})
+     if(stamp!==epoch)return
+     if(!batch.length&&!entries.length)list.append(el('p','Ei palautteita tässä näkymässä.'))
+     for(const ticket of batch){
+       entries.push(ticket)
+       const snap=ticket.snapshot,v=snap.view,wrap=el('article','')
+       wrap.className='ticket'
+       const who=['Jere','Aleksi'][v.coach]
+       wrap.append(el('small',ticket.author+' · '+new Date(ticket.created).toLocaleString('fi-FI')+' · '+ticket.id.slice(0,8)),el('h3',who+' · '+ticket.issue))
+       if(ticket.note)wrap.append(el('p',ticket.note))
+       const detail=el('details','')
+       detail.append(el('summary','Näytä ilmoitettu tilanne'))
+       detail.ontoggle=()=>{
+         if(!detail.open||stamp!==epoch||detail.querySelector('canvas'))return
+         const pic=el('canvas','');pic.width=pic.height=1560
+         s=v.s;orient=v.orient;choose(v.coach,v.variant);a=v.a.slice();z=v.z.slice();held=v.held;cover=false;draw()
+         pic.getContext('2d').drawImage(c,0,0)
+         const option=(id,i)=>$(id).options[i].text
+         const answer=([1,6].includes(snap.kind)?['Kyllä','Ei']:names)[snap.answer]||'Ei tulkintaa'
+         const occupied=[1,2,3].filter(i=>v.bases&(1<<(i-1)))
+         detail.append(pic,el('p',snap.source==='edit'?'Viuhka · '+(v.third?'Etenijä kolmosella':'Kolmonen tyhjä'):option('kind',snap.kind)+' · '+option('level',snap.level)+' · '+(snap.index+1)+'/35 · Pesillä '+(occupied.join(', ')||'ei etenijöitä')+'\n'+v.question),
+           el('p','Viuhkakäsi · '+option('hand',hand)+' · '+option('heightPick',loc)+'\nToinen käsi · '+option('free',gesture)+(grip?' · '+label(held):'')+'\n'+option('orientation',orient)+' · Puoli '+(s?'B':'A')+' · Asento '+(variant+1)),
+           el('p','Merkkiväri · '+snap.settings.mv+(snap.settings.special?' · 3/4-pelaaja':'')+'\nTulkinta · '+answer))
+         const save=el('button','Lataa tilanne (.json)')
+         save.onclick=()=>{
+           const data={id:ticket.id,issue:ticket.issue,note:ticket.note,snapshot:snap}
+           const link=el('a','');link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+           link.download='Viuhka-'+ticket.id.slice(0,8)+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
+         }
+         detail.append(save,el('small','Sisältää merkkitietoja. Jaa vain luotetulle vastaanottajalle.'))
+       }
+       const change=el('button',ticket.resolved?'Palauta avoimeksi':'Merkitse käsitellyksi')
+       action(change,async()=>{
+         await api('feedbackStatus',{id:ticket.id,resolved:!ticket.resolved})
+         if(stamp===epoch)await get(true)
+       })
+       wrap.append(detail,change);list.append(wrap)
+     }
+     more.hidden=batch.length<50
+   }finally{state.disabled=more.disabled=false}
+ }
+ state.onchange=()=>get(true).catch(e=>error(e.message))
+ action(more,()=>get(false))
+ await get(true)
+})
+
 function show(r){
+ flagState(true)
  idx=r.index;ready=cover=false;let v=r.view
  s=v.s;orient=v.orient;choose(v.coach,v.variant);a=v.a;z=v.z;held=v.held;bases=v.bases;third=!!(bases&4);draw();situation()
  $('q').textContent=(idx+1)+' / 35 · '+v.question
