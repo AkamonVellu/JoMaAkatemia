@@ -446,28 +446,187 @@ action($('changePassword'),async()=>{
  if(!r.ok)throw Error('Vaihto ei onnistunut. Kirjaudu uudelleen ja tarkista salasana.')
  $('passResult').textContent='Salasana on vaihdettu.'
 },'onsubmit')
-action($('history'),async()=>{
- page('history');let i=epoch;box.replaceChildren(el('h2','Omat tulokset'))
- const list=await api('history');if(i!==epoch)return
- box.append(el('p',list.length?'Viimeiset '+list.length+' sarjaa · '+pct(list.reduce((t,r)=>t+r.score,0),35*list.length):'Ei vielä valmiita sarjoja.'))
- for(let r of list)line(box,el('div',date(r.finished)+' · '+$('kind').options[r.kind].text+' · '+(r.level?'5 s':'Ei aikarajaa')+' · En tiedä '+r.unsure),el('b',r.score+' / 35'))
-})
-action($('report'),async()=>{
- page('report');let i=epoch;box.replaceChildren(el('h2','Joukkue · 30 päivää'))
- const [roster,all]=await Promise.all([api('list'),api('reports')]);if(i!==epoch)return
- const rows=all.filter(r=>roster.some(p=>p.uid===r.uid)),signs=rows.filter(r=>![1,6].includes(r.kind))
- const avg=arr=>pct(arr.reduce((t,r)=>t+r.score,0),35*arr.length)
- box.append(el('p',rows.length+' sarjaa · '+new Set(rows.map(r=>r.uid)).size+' pelaajaa · Merkkitreenit '+avg(signs)+(all.length===1000?' · Rajattu 1 000 viimeiseen sarjaan.':'')))
- for(let p of roster){
- let a=rows.filter(r=>r.uid===p.uid)
- line(box,el('div',p.label+' · '+a.length+' sarjaa'+(a.length?' · Viimeksi '+date(a[0].finished):'')),el('b',avg(a.filter(r=>signs.includes(r)))))
+action($('history'),()=>dashboard(false))
+action($('report'),()=>dashboard(true))
+async function dashboard(teamView){
+ page(teamView?'report':'history')
+ const stamp=epoch
+ const node=(parent,tag,text='',cls='')=>{
+   const n=el(tag,text);n.className=cls;parent.append(n);return n
  }
- box.append(el('h2','Merkkikohtaiset tulokset'),el('p','Onnistumisprosentit eivät sisällä havainto- ja otetunnistusta.'))
- names.slice(0,6).forEach((name,j)=>{
- let n=0,hits=0;for(let r of signs){let v=r.stats[j];if(v){n+=v.n;hits+=v.hits}}
- line(box,el('span',name),el('b',n?hits+' / '+n+' · '+pct(hits,n):'Ei havaintoja'))
- })
-})
+ box.replaceChildren()
+ const head=node(box,'div','','dashTitle')
+ node(head,'h2',teamView?'Joukkueen raportti':'Omat tulokset')
+ const period=node(head,'select')
+ period.setAttribute('aria-label','Ajanjakso')
+ for(const d of [7,30,90])period.add(new Option(d+' päivää',d,false,d===30))
+ const filters=node(box,'div','','dashFilters')
+ const output=node(box,'div')
+ const filter=(label,items)=>{
+   const wrap=node(filters,'label',label)
+   const select=node(wrap,'select')
+   for(const [id,title] of items)select.add(new Option(title,id))
+   select.onchange=render
+   return select
+ }
+ const player=teamView?filter('Pelaaja',[['','Koko joukkue']]):null
+ const level=filter('Taso',[['','Molemmat tasot'],[0,'Ei aikarajaa'],[1,'5 sekuntia']])
+ const kindPick=filter('Harjoitus',[['','Kaikki harjoitukset'],...Array.from($('kind').options,(o,j)=>[j,o.text])])
+ const sum=(arr,key)=>arr.reduce((v,r)=>v+r[key],0)
+ const sign=r=>![1,6].includes(r.kind)
+ const avg=a=>a.length?pct(sum(a,'score'),35*a.length):'–'
+ const count=n=>n===1?'1 sarja':n+' sarjaa'
+ const seconds=g=>sum(g,'timed')?(sum(g,'ms')/sum(g,'timed')/1000).toFixed(1).replace('.',',')+' s':'–'
+ const title=t=>node(output,'h3',t)
+ const note=t=>node(output,'p',t,'dashNote')
+ let rows=[],roster=[],until,owner,rev=0
+ async function refresh(){
+   const current=++rev
+   let data=[],end
+   output.replaceChildren()
+   node(output,'p','Haetaan tuloksia…')
+   filters.hidden=true
+   try{
+     for(let offset=0;offset<10000;offset+=100){
+       const part=await api(teamView?'dashboard':'personal',{days:+period.value,offset,until:end})
+       if(stamp!==epoch||current!==rev)return
+       end=part.until;owner=part.owner
+       data.push(...part.runs)
+       if(part.runs.length<100)break
+       output.firstChild.textContent='Haettu '+data.length+' sarjaa…'
+     }
+     rows=data;until=end;filters.hidden=false;render()
+   }catch(e){if(stamp===epoch&&current===rev)output.textContent='Raportin lataus epäonnistui. '+e.message}
+ }
+ function meter(label,hits,n,detail=''){
+   const wrap=node(output,'div','','metric')
+   const top=node(wrap,'div','','between')
+   node(top,'span',label)
+   node(top,'b',n?hits+' / '+n+' · '+pct(hits,n):'Ei havaintoja')
+   const track=node(wrap,'div','','track')
+   node(track,'div','','fill').style.width=(n?100*hits/n:0)+'%'
+   if(detail)node(wrap,'small',detail)
+ }
+ function render(){
+   output.replaceChildren()
+   const selected=player?.value
+   const all=rows.filter(r=>!teamView||roster.some(p=>p.uid===r.uid))
+   const base=all.filter(r=>!selected||r.uid===selected)
+   const list=base.filter(r=>(!level.value||r.level===+level.value)&&(!kindPick.value||r.kind===+kindPick.value))
+   const signs=list.filter(sign), obs=list.filter(r=>!sign(r))
+   const focus=kindPick.value&&[1,6].includes(+kindPick.value)?obs:signs
+   const topic=focus===obs?'Tunnistus':'Merkit'
+   const groups=teamView?focus.flatMap(r=>r.groups):[]
+   if(rows.length>=10000)note('Rajattu 10 000 uusimpaan sarjaan. Lyhennä ajanjaksoa.')
+   const cards=node(output,'div','','cards')
+   const card=(label,value)=>{
+     const item=node(cards,'div')
+     node(item,'span',label);node(item,'b',value)
+   }
+   card('Sarjoja',list.length);card(topic,avg(focus))
+   card('En tiedä',sum(list,'unsure'))
+   if(teamView)card('Vastausaika',seconds(groups))
+   else card('Paras sarja',focus.length?Math.max(...focus.map(r=>r.score))+' / 35':'–')
+   if(!list.length)note('Ei vielä valmiita sarjoja näillä valinnoilla.')
+   if(obs.length&&focus!==obs)note('Havainto- ja otetunnistus erikseen · '+count(obs.length)+' · '+avg(obs))
+   if(focus.length){
+     title('Kehitys · '+topic.toLowerCase())
+     const chart=node(output,'div','','trend')
+     const days=+period.value,bins=days===7?7:days===30?10:9
+     const width=days*86400000/bins
+     for(let j=0;j<bins;j++){
+       const start=until-(bins-j)*width,stop=start+width
+       const a=focus.filter(r=>Date.parse(r.finished)>=start&&(Date.parse(r.finished)<stop||j===bins-1))
+       const col=node(chart,'div')
+       col.title=date(start)+' · '+count(a.length)+' · '+avg(a)
+       node(col,'b',a.length?avg(a).replace(' ',''):'·')
+       const bar=node(col,'div','','column')
+       if(a.length)node(bar,'div').style.height=Math.max(2,100*sum(a,'score')/(35*a.length))+'%'
+       node(col,'span',new Date(start).toLocaleDateString('fi-FI',{day:'numeric',month:'numeric'}))
+     }
+     note('Yksi pylväs = '+(days/bins)+' vrk. Päiväys kertoo jakson alun. Piste tarkoittaa, ettei sarjoja ollut.')
+     for(const l of [0,1]){
+       const a=focus.filter(r=>r.level===l)
+       if(a.length)meter(l?'Taso 2 · 5 s':'Taso 1 · Ei aikarajaa',sum(a,'score'),35*a.length,teamView?'Vastausaika '+seconds(a.flatMap(r=>r.groups)):'')
+     }
+   }
+   if(!teamView){
+     const key='goal9:'+teamId+':'+owner
+     let goal=3
+     try{goal=Number(localStorage.getItem(key))||3}catch{}
+     const last=base.filter(r=>Date.parse(r.finished)>=until-7*86400000).length
+     const goalRow=node(output,'div','','between')
+     node(goalRow,'h3','Viikkotavoite')
+     const pick=node(goalRow,'select');pick.setAttribute('aria-label','Viikkotavoite')
+     for(let v=1;v<=14;v++)pick.add(new Option(count(v),v,false,v===goal))
+     const info=note('')
+     function progress(){info.textContent=last+' / '+pick.value+' · Kaikki sarjat viimeisen 7 vrk aikana. '+(last>=+pick.value?'Tavoite saavutettu! ':'')+'Tavoite tallentuu tähän selaimeen.'}
+     progress();pick.onchange=()=>{progress();try{localStorage.setItem(key,pick.value)}catch{info.textContent+=' Tallennus estetty.'}}
+   }else{
+     if(groups.length){
+       note('Vastausaika on selaimen mittaama keskiarvo. Tasolla 2 siitä on vähennetty 5 s. Myös En tiedä lasketaan mukaan.')
+       if(signs.length){
+         title('Merkkikohtaiset tulokset')
+         const results=names.slice(0,6).map((name,j)=>{
+           const a=groups.filter(g=>g.sign===j)
+           return {name,n:sum(a,'n'),hits:sum(a,'hits')}
+         })
+         const weak=results.filter(a=>a.n>=10&&a.hits<a.n).sort((a,b)=>a.hits/a.n-b.hits/b.n)[0]
+         if(weak)node(output,'p','Harjoittele lisää · '+weak.name+' · '+(weak.n-weak.hits)+' virhettä / '+weak.n+' tilannetta','highlight')
+         note('Harjoitussuositus perustuu matalimpaan onnistumisprosenttiin merkeissä, joista on vähintään 10 havaintoa.')
+         results.forEach(a=>meter(a.name,a.hits,a.n))
+       }
+       title('Pelinjohtajat · '+topic.toLowerCase())
+       ;['Jere','Aleksi'].forEach((name,j)=>{
+         const a=groups.filter(g=>g.coach===j)
+         meter(name,sum(a,'hits'),sum(a,'n'),'Vastausaika '+seconds(a))
+       })
+       note('Eri harjoitusten ja merkkien jakauma voi vaikuttaa vertailuun.')
+     }
+     if(!selected){
+       title('Pelaajat')
+       note('Valitse pelaaja nähdäksesi hänen kehityksensä. Prosentti koskee ryhmää '+topic.toLowerCase()+'.')
+       const idle=[]
+       for(const p of roster){
+         const a=list.filter(r=>r.uid===p.uid)
+         if(p.active&&!all.some(r=>r.uid===p.uid))idle.push(p.label)
+         const btn=node(output,'button','','person')
+         node(btn,'span',p.label+(p.active?'':' (estetty)'))
+         node(btn,'small',count(a.length)+(a.length?' · '+date(a[0].finished):''))
+         node(btn,'b',avg(a.filter(r=>sign(r)===(focus===signs)))+' ›')
+         btn.onclick=()=>{player.value=p.uid;render();box.scrollIntoView()}
+       }
+       if(rows.length<10000){
+         title('Ei valmiita sarjoja · '+period.value+' vrk')
+         note(idle.length?idle.join(', '):'Kaikilla aktiivisilla pelaajilla on suoritus tai aktiivisia pelaajia ei ole.')
+         note('Kaikki harjoitukset ja tasot huomioidaan.')
+       }
+       return
+     }
+   }
+   title('Harjoitushistoria')
+   const history=node(output,'div')
+   const more=node(output,'button','Näytä lisää')
+   let pos=0
+   function next(){
+     for(const r of list.slice(pos,pos+10)){
+       const row=node(history,'div','','between session')
+       const text=node(row,'div')
+       node(text,'b',$('kind').options[r.kind].text)
+       node(text,'small',date(r.finished)+' · '+(r.level?'5 s':'Ei aikarajaa')+' · En tiedä '+r.unsure)
+       node(row,'b',r.score+' / 35')
+     }
+     pos+=10;more.hidden=pos>=list.length
+   }
+   next();more.onclick=next
+ }
+ if(teamView){
+   roster=await api('list');if(stamp!==epoch)return
+   for(const p of roster)player.add(new Option(p.label,p.uid))
+ }
+ period.onchange=refresh
+ await refresh()
+}
 function show(r){
  idx=r.index;ready=cover=false;let v=r.view
  s=v.s;orient=v.orient;choose(v.coach,v.variant);a=v.a;z=v.z;held=v.held;bases=v.bases;third=!!(bases&4);draw();situation()

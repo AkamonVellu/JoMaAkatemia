@@ -1,8 +1,8 @@
-<!doctype html><html lang=fi><meta name=robots content="noindex,nofollow"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>JoMa • Viuhka 0.8.1</title>
+<!doctype html><html lang=fi><meta name=robots content="noindex,nofollow"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>JoMa • Viuhka 0.9</title>
 <style>
 *{box-sizing:border-box}body{background:#10181a;color:#f5f8f6;font:16px system-ui;margin:auto;padding:16px;max-width:1070px}header,nav,.row{display:flex;align-items:center;gap:8px}header{justify-content:space-between;margin:6px 0 20px}strong{font-size:22px;letter-spacing:-1px}small{color:#ffced2;font-weight:750;letter-spacing:2px}main{display:grid;grid-template-columns:1.55fr 1fr;gap:24px}canvas{width:100%;display:block;border-radius:20px;touch-action:none;cursor:grab}aside{background:#1b2629;padding:22px;border-radius:20px}button,select{background:#2c3b3e;color:white;font:600 15px system-ui;padding:12px;border:0;border-radius:11px;cursor:pointer;flex:1;min-width:0}button:hover{filter:brightness(1.16)}.on,.primary{background:#ffced2;color:#14211c}h2{letter-spacing:-1px;margin:22px 0 6px}p{color:#bbc9cb;font-size:14px;line-height:1.5;margin:6px 0 15px}.row{margin:12px 0;justify-content:space-between}#chips{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:18px 0}#chips button{padding:0;height:40px;border:1px solid #ffffff50}#chips .sel{outline:2px solid white;outline-offset:2px}input{width:100%;accent-color:#ffced2;height:28px}.primary{width:100%;margin-top:10px}progress{width:100%;accent-color:#ffced2}b{color:#ffced2} [hidden]{display:none!important}@media(max-width:750px){main{display:block}aside{margin-top:12px;padding:14px}header{margin:0 0 12px}h2{margin-top:12px}body{padding:10px}canvas{max-width:55svh;margin:auto}}
 </style>
-<header><strong>Viuhka<span style="color:#ffced2">.</span></strong><small>JOMA · 0.8.1</small></header>
+<header><strong>Viuhka<span style="color:#ffced2">.</span></strong><small>JOMA · 0.9</small></header>
 <div id="error" role=alert hidden></div>
 <form id=login><small>MERKKITREENI</small><h2>Kirjaudu sisään</h2><p>Käytä valmennukselta saamaasi tunnusta.</p>
 <label>Käyttäjätunnus<input required id=username autocomplete=username autocapitalize=none></label>
@@ -43,4 +43,34 @@
 <style>
 #login,#admin,#data{max-width:660px;background:#1b2629;padding:24px;border-radius:20px;margin:18px auto}#login{max-width:400px;margin:10vh auto}#account{margin-bottom:18px}#out{flex:0 0 auto}nav{flex-wrap:wrap;margin-top:12px}nav button{flex:auto}#error{background:#ffced2;color:#321b26;padding:12px;border-radius:10px;position:sticky;top:0;z-index:3}
 form input:not([type=checkbox]),#admin select{display:block;width:100%;margin:5px 0 15px;font-size:16px}#admin label{flex:1;min-width:0}#members .row{flex-wrap:wrap;border-top:1px solid #495355;padding-top:12px}#members b{width:100%}#data .row{padding:10px 0;border-bottom:1px solid #456}#data .row b{white-space:nowrap}body.running #account{display:none}button:disabled{opacity:.6}#nav button{padding:10px}#identity{overflow-wrap:anywhere}
-</style><script src=config.js></script><script src=kuvat.js></script><script src=app.js></script></html>
+</style><style>
+#data{max-width:920px;padding:clamp(14px,3vw,32px);font-size:16px}
+#data h2{margin:0;font-size:clamp(19px,3vw,26px)}
+#data h3{margin:25px 0 10px;font-size:19px}
+#data .dashTitle,#data .between{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#data select{flex:none;padding:10px;font-size:14px;max-width:100%}
+.dashFilters:not([hidden]),.cards,.trend{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;margin:18px 0}
+#data label{display:block;color:#bbcacc;font-size:13px}
+#data label select{display:block;width:100%;margin-top:5px}
+.cards>div{background:#101a1c;padding:14px;border-radius:12px}
+.cards span,#data small,.dashNote{display:block;color:#bacacc;font-size:14px;line-height:1.45}
+.cards b{display:block;margin-top:6px;color:#ffd2d6;font-size:24px}
+#data .dashNote{margin:9px 0}
+.metric{margin:14px 0}.metric b,.session>b,.person b{white-space:nowrap;color:#ffced2}
+.track{height:7px;background:#35474b;margin:7px 0;border-radius:6px}
+.fill,.column div{height:100%;border-radius:6px;background:#81d6be}
+.trend{gap:4px;text-align:center;font-size:12px;color:#cedadd}
+.column{display:flex;align-items:end;height:86px;background:#263739;border-radius:6px;max-width:44px;margin:6px auto}
+.column div{width:100%;background:#ffced2}
+#data .highlight{padding:14px;color:#ffced2;border-left:3px solid;background:#33292f}
+.person,.session{border-bottom:1px solid #405155;padding:13px 0}
+#data .person{display:grid;grid-template-columns:1fr auto;align-items:center;width:100%;background:transparent;text-align:left;border-radius:0}
+.person:hover{background:#263638!important}.person b{grid-column:2;grid-row:1/3}.person span{overflow-wrap:anywhere}
+@media(max-width:620px){
+#data{font-size:14px}.cards,.dashFilters:not([hidden]){grid-auto-flow:row;grid-template-columns:1fr 1fr}
+.dashFilters label:last-child{grid-column:1/-1}.trend{font-size:clamp(9px,2.7vw,12px);gap:1px}
+#data small,#data .dashNote{font-size:12px}.cards b{font-size:21px}.cards>div{padding:10px}
+#data select{font-size:13px;padding:9px 5px}
+}
+</style>
+<script src=config.js></script><script src=kuvat.js></script><script src=app.js></script></html>
